@@ -1,0 +1,38 @@
+{
+  "title": "La Notte senza Fine",
+  "date": "2026-11-07",
+  "city": "treviso",
+  "type": "torneo",
+  "event": "https://vtesitaly.com/comunita/torneo-treviso-novembre-2026/",
+  "sections": [
+    {
+      "title": "Round",
+      "photos": [
+        "endless-night-2026-round-01.webp",
+        "endless-night-2026-round-02.webp",
+        "endless-night-2026-round-03.webp",
+        "endless-night-2026-round-04.webp",
+        "endless-night-2026-round-05.webp",
+        "endless-night-2026-round-06.webp",
+        "endless-night-2026-round-07.webp"
+      ]
+    },
+    {
+      "title": "Finale",
+      "photos": [
+        "endless-night-2026-finale-01.webp",
+        "endless-night-2026-finale-02.webp",
+        "endless-night-2026-finale-03.webp",
+        "endless-night-2026-finale-04.webp"
+      ]
+    },
+    {
+      "title": "Premiazione",
+      "photos": [
+        "endless-night-2026-premiazione-01.webp",
+        "endless-night-2026-premiazione-02.webp",
+        "endless-night-2026-premiazione-03.webp"
+      ]
+    }
+  ]
+}
