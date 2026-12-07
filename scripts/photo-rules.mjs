@@ -28,6 +28,11 @@ export function photoCountWarnings(albums) {
   });
 }
 
+/** An album folder name, also its address (`/<slug>/`): lowercase words and
+ * digits joined by hyphens. `_covers`, where build-photos puts the principato
+ * headers, can never be one. */
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 /** Photo files of an album folder. */
 export const PHOTO_EXT = /\.webp$/i;
 
@@ -55,12 +60,13 @@ export function nextPhotoNumber(files, slug) {
  * each carrying its section title; photos left out come last, as they were.
  * Returns the photos and the problems found (a file missing or listed twice). */
 export function orderBySections(photos, sections, metaFile) {
-  if (!sections) return { photos, errors: [] };
+  // A malformed `sections` is reported by albumErrors.
+  if (!Array.isArray(sections)) return { photos, errors: [] };
   const errors = [];
   const byFile = new Map(photos.map((p) => [p.file, p]));
   const ordered = [];
   for (const s of sections) {
-    for (const f of s.photos ?? []) {
+    for (const f of Array.isArray(s?.photos) ? s.photos : []) {
       const p = byFile.get(f);
       if (!p) {
         errors.push(`${metaFile}: la sezione "${s.title}" cita ${f}, che non c'è o compare due volte`);
@@ -121,7 +127,26 @@ export function albumErrors(meta, metaFile, types, cities) {
     errors.push(`${metaFile}: type deve essere uno di ${Object.keys(types).join(', ')}`);
   if (meta.event !== undefined && !/^https:\/\/vtesitaly\.com\//.test(meta.event))
     errors.push(`${metaFile}: event deve essere una pagina di https://vtesitaly.com/`);
+  if (meta.sections !== undefined && !validSections(meta.sections))
+    errors.push(`${metaFile}: sections deve essere un array di { "title": "…", "photos": ["file.webp", …] }`);
   return errors;
+}
+
+/** True for album.json `sections`: [{ title, photos: [file, …] }], every
+ * title and file a non-empty string. */
+function validSections(sections) {
+  return (
+    Array.isArray(sections) &&
+    sections.every(
+      (s) =>
+        s !== null &&
+        typeof s === 'object' &&
+        typeof s.title === 'string' &&
+        s.title !== '' &&
+        Array.isArray(s.photos) &&
+        s.photos.every((f) => typeof f === 'string' && f !== ''),
+    )
+  );
 }
 
 /** Problems of album.json `captions` ({ file: text }) against the album's

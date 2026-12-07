@@ -131,4 +131,28 @@ describe('build-photos', () => {
     expect(errors.join('\n')).toMatch(/nessuna foto/);
     expect(existsSync(join(root, 'src', 'data', 'manifest.json'))).toBe(false);
   });
+
+  it('names the album folders whose name is not a slug, _covers included', async () => {
+    for (const name of ['_covers', 'Torneo Bologna']) {
+      const dir = album(name, { title: 'X', date: '2026-05-02', city: 'bologna', type: 'torneo' });
+      await webp(join(dir, 'x-01.webp'), 48, 32);
+    }
+    const { errors } = await buildPhotos(root);
+    expect(errors).toHaveLength(2);
+    expect(errors.join(' ')).toMatch(/_covers: nome di cartella non valido/);
+    expect(errors.join(' ')).toMatch(/Torneo Bologna: nome di cartella non valido/);
+  });
+
+  it('reports malformed sections instead of throwing', async () => {
+    album('torneo-2026', {
+      title: 'Torneo 2026',
+      date: '2026-05-02',
+      city: 'bologna',
+      type: 'torneo',
+      sections: { title: 'Finale' },
+    });
+    const { errors } = await buildPhotos(root);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/sections deve essere un array/);
+  });
 });

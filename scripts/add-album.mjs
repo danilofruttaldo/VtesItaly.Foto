@@ -19,17 +19,23 @@
  * header from covers/. An existing cover is replaced only with --force.
  *
  * album.json is created when missing, with the fields given on the command
- * line; the ones left out are written as TODO for a hand edit. On an album
- * with `sections`, the new photos land after them: the script reminds to add
- * them to a section.
+ * line; the ones left out are written as TODO for a hand edit. On an existing
+ * album, the fields given on the command line replace those in album.json and
+ * the others stay as they are. On an album with `sections`, the new photos
+ * land after them: the script reminds to add them to a section.
+ *
+ * A photo that sharp cannot read, or that never fits, stops the script and
+ * takes back what this run added (the album folder too, when it created it),
+ * so running it again does not number the same photos twice.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { MAX_BYTES, MAX_SIDE, QUALITY, nextPhotoNumber } from './photo-rules.mjs';
+import * as prettier from 'prettier';
+import { MAX_BYTES, MAX_SIDE, QUALITY, SLUG, nextPhotoNumber } from './photo-rules.mjs';
 import { savePhoto } from './save-photo.mjs';
 
 const [src, slug, ...rest] = process.argv.slice(2);
-if (!src || !slug || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+if (!src || !slug || !SLUG.test(slug)) {
   console.error(
     'Uso: npm run add-album -- <cartella sorgente> <slug-in-minuscolo> [--title …] [--date …] [--city …] [--type …] [--event …] [--cover …] [--force]',
   );
@@ -69,56 +75,81 @@ if (opts.cover && existsSync(coverOut) && !opts.force) {
   console.error(`${coverOut} esiste già: aggiungi --force per sostituirla`);
   process.exit(1);
 }
+/** album.json fields the command line can set. */
+const FIELDS = ['title', 'date', 'city', 'type', 'event'];
+
 // Only now, so a failed run leaves no empty album folder behind.
+const created = !existsSync(dest);
 mkdirSync(dest, { recursive: true });
 const first = nextPhotoNumber(readdirSync(dest), slug);
 
-/** savePhoto, or stop the script when the photo never fits MAX_BYTES,
- * instead of leaving it to fail at the build. */
+/** savePhoto, or an error when the photo never fits MAX_BYTES, instead of
+ * leaving it to fail at the build. */
 async function save(file, out, maxSide) {
   const saved = await savePhoto(file, out, maxSide);
   if (saved) return saved;
-  console.error(
+  throw new Error(
     `${file}: oltre ${MAX_BYTES / 1024} KB anche a qualità 50 e lato ${Math.round(maxSide / 2)} px: riducila a mano`,
   );
-  process.exit(1);
 }
 
 let n = first - 1;
 const added = [];
-for (const f of sources) {
-  n++;
-  const out = join(dest, `${slug}-${String(n).padStart(2, '0')}.webp`);
-  if (existsSync(out)) {
-    console.error(`${out} esiste già: non sovrascrivo`);
-    process.exit(1);
+try {
+  for (const f of sources) {
+    n++;
+    const out = join(dest, `${slug}-${String(n).padStart(2, '0')}.webp`);
+    if (existsSync(out)) throw new Error(`${out} esiste già: non sovrascrivo`);
+    const { quality, side } = await save(join(src, f), out, MAX_SIDE);
+    added.push(out);
+    const notes = [
+      extname(f).toLowerCase() === '.webp' ? '' : 'convertita',
+      quality < QUALITY ? `qualità ${quality}` : '',
+      side < MAX_SIDE ? `lato ${side} px` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    console.log(`${f} → ${out}${notes ? ` (${notes})` : ''}`);
   }
-  const { quality, side } = await save(join(src, f), out, MAX_SIDE);
-  added.push(out);
-  const notes = [
-    extname(f).toLowerCase() === '.webp' ? '' : 'convertita',
-    quality < QUALITY ? `qualità ${quality}` : '',
-    side < MAX_SIDE ? `lato ${side} px` : '',
-  ]
-    .filter(Boolean)
-    .join(', ');
-  console.log(`${f} → ${out}${notes ? ` (${notes})` : ''}`);
+
+  if (opts.cover) {
+    const { side } = await save(opts.cover, coverOut, 1200);
+    console.log(`${opts.cover} → ${coverOut} (copertina${side < 1200 ? `, lato ${side} px` : ''})`);
+  }
+} catch (e) {
+  // Back to where the run started: no half album to number again.
+  for (const f of added) rmSync(f, { force: true });
+  if (created) rmSync(dest, { recursive: true, force: true });
+  console.error(`${e instanceof Error ? e.message : e}\nNessuna foto aggiunta: ${added.length} già salvate rimosse.`);
+  process.exit(1);
 }
 
-if (opts.cover) {
-  const { side } = await save(opts.cover, coverOut, 1200);
-  console.log(`${opts.cover} → ${coverOut} (copertina${side < 1200 ? `, lato ${side} px` : ''})`);
+/** album.json as prettier formats it, so format:check passes untouched. */
+async function writeAlbum(file, album) {
+  const options = await prettier.resolveConfig(file);
+  writeFileSync(file, await prettier.format(JSON.stringify(album, null, 2), { ...options, filepath: file }));
 }
 
 const meta = join(dest, 'album.json');
 if (existsSync(meta)) {
-  let sections;
+  let album;
   try {
-    sections = JSON.parse(readFileSync(meta, 'utf8')).sections;
+    album = JSON.parse(readFileSync(meta, 'utf8'));
   } catch {
     // build-photos names the broken file.
   }
-  if (Array.isArray(sections))
+  const given = FIELDS.filter((k) => opts[k] !== undefined);
+  if (given.length && (album === null || typeof album !== 'object' || Array.isArray(album)))
+    console.warn(`${meta} non è un oggetto JSON valido: --${given.join(', --')} ignorati, correggilo a mano`);
+  else if (given.length) {
+    const changed = given.filter((k) => album[k] !== opts[k]);
+    for (const k of changed) album[k] = opts[k];
+    if (changed.length) {
+      await writeAlbum(meta, album);
+      console.log(`${meta}: aggiornati ${changed.join(', ')}`);
+    }
+  }
+  if (Array.isArray(album?.sections))
     console.log(
       `${meta} ha delle sections: le nuove foto compaiono dopo, aggiungile a una sezione:\n  ` +
         added.map((f) => basename(f)).join('\n  '),
@@ -131,7 +162,7 @@ if (existsSync(meta)) {
     type: opts.type ?? 'TODO ec | gp | nazionale | prerelease | tour | torneo | lega | evento',
     ...(opts.event ? { event: opts.event } : {}),
   };
-  writeFileSync(meta, JSON.stringify(album, null, 2) + '\n');
+  await writeAlbum(meta, album);
   const todo = Object.values(album).some((v) => String(v).startsWith('TODO'));
   console.log(`Creato ${meta}${todo ? ': completa i campi TODO.' : '.'}`);
 }

@@ -24,8 +24,8 @@ jobs:
       group: ci-${{ github.ref }}
       cancel-in-progress: true
     outputs:
-      albums-changed: ${{ steps.albums.outputs.changed }}
       albums-sha: ${{ steps.albums.outputs.sha }}
+      albums-snapshot-sha: ${{ steps.albums.outputs.snapshot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,17 +75,14 @@ jobs:
             echo "::warning::dist is ${SIZE_MB}MB: plan the next step before the 1 GB GitHub Pages limit."
           fi
 
-      - name: Compare /albums.json with the live one
-        # Only a change there is worth a vtesitaly.com rebuild: commits that
-        # touch CI, dependencies or page code leave it as it is.
+      - name: Hash /albums.json
+        # sha: the bytes Pages will serve, the hash the Site's fetch-albums
+        # waits for. snapshot: the same index as the Site commits it in
+        # src/data/albums.json (pretty-printed), to tell whether it has it.
         id: albums
         run: |
           echo "sha=$(sha256sum dist/albums.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          if curl -fsS https://foto.vtesitaly.com/albums.json -o live-albums.json && cmp -s live-albums.json dist/albums.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+          echo "snapshot=$(node -e "process.stdout.write(JSON.stringify(JSON.parse(require('fs').readFileSync('dist/albums.json','utf8')),null,2)+'\n')" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Upload the Pages artifact
         if: github.ref == 'refs/heads/main'
@@ -119,9 +116,15 @@ jobs:
   site-rebuild:
     # Its own job, so the wait for the CDN (up to 10 minutes) no longer holds
     # the Pages deploy of the next push.
+    #
+    # Runs after every deploy and asks for a rebuild whenever the Site's
+    # committed snapshot (src/data/albums.json, refreshed by its
+    # albums-snapshot job on every foto-updated) differs from the index just
+    # deployed. Comparing with the Site, not with the CDN copy of /albums.json
+    # (cached up to 10 minutes), means a push close to another never skips a
+    # needed rebuild, and a dispatch that failed or a Site run that did not
+    # absorb it is sent again by the next deploy. A manual run always sends it.
     needs: [ci, deploy]
-    # Only when /albums.json changed (a manual run always sends it).
-    if: needs.ci.outputs.albums-changed == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
@@ -130,36 +133,67 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Check for SITE_DISPATCH_TOKEN
-        # `if:` cannot read secrets: this step tells the next one whether the
+        # `if:` cannot read secrets: this step tells the next ones whether the
         # token is set, without handing it to every step of the job.
         id: token
         env:
           SITE_DISPATCH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
         run: echo "set=$([ -n "$SITE_DISPATCH_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
+      - name: Compare with the albums vtesitaly.com has
+        # Through the API with the token (Contents read on VtesItaly.Site):
+        # raw.githubusercontent.com is cached too. Unreadable: rebuild.
+        id: site
+        if: steps.token.outputs.set == 'true'
+        env:
+          SITE_DISPATCH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
+          WANT: ${{ needs.ci.outputs.albums-snapshot-sha }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          HAVE=$(curl -fsS -H "Authorization: Bearer $SITE_DISPATCH_TOKEN" \
+            -H "Accept: application/vnd.github.raw+json" \
+            https://api.github.com/repos/danilofruttaldo/VtesItaly.Site/contents/src/data/albums.json \
+            | sha256sum | cut -d' ' -f1 || true)
+          if [ "$FORCE" != "true" ] && [ "$HAVE" = "$WANT" ]; then
+            echo "vtesitaly.com already has these albums: no rebuild."
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Rebuild vtesitaly.com with the new albums
         # The site's event pages read /albums.json at build time. Needs the
         # secret SITE_DISPATCH_TOKEN: a fine-grained token on VtesItaly.Site
-        # with Contents read and write. Without it the step is skipped.
+        # with Contents read and write. Without it the job does nothing.
         #
         # The Pages CDN keeps /albums.json up to 10 minutes and ignores query
         # strings, so the request waits until the live copy is the one just
         # deployed: otherwise vtesitaly.com would rebuild with the old index.
         # The hash also goes in the payload: the Site runner may hit another
-        # CDN node, and its fetch-albums waits for the same bytes.
-        if: steps.token.outputs.set == 'true'
+        # CDN node, and its fetch-albums waits for the same bytes. If the copy
+        # never shows up because a newer commit has been deployed over it, that
+        # commit's own run sends the rebuild: this one stops.
+        if: steps.site.outputs.rebuild == 'true'
         env:
           SITE_DISPATCH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
           WANT: ${{ needs.ci.outputs.albums-sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 40); do
             GOT=$(curl -fsS https://foto.vtesitaly.com/albums.json | sha256sum | cut -d' ' -f1 || true)
             [ "$GOT" = "$WANT" ] && { echo "albums.json live after $((i - 1)) waits"; break; }
-            [ "$i" = 40 ] && echo "::warning::albums.json still not the new one after 10 minutes: rebuilding anyway."
+            if [ "$i" = 40 ]; then
+              HEAD=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha || true)
+              if [ -n "$HEAD" ] && [ "$HEAD" != "$GITHUB_SHA" ]; then
+                echo "::notice::albums.json not live after 10 minutes and main has moved on: the newer run sends the rebuild."
+                exit 0
+              fi
+              echo "::warning::albums.json still not the new one after 10 minutes: rebuilding anyway."
+            fi
             sleep 15
           done
           curl -fsS -X POST \
             -H "Authorization: Bearer $SITE_DISPATCH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             https://api.github.com/repos/danilofruttaldo/VtesItaly.Site/dispatches \
-            -d "{\"event_type\":\"foto-updated\",\"client_payload\":{\"albums_sha256\":\"$WANT\"}}"
+            -d"{\"event_type\":\"foto-updated\",\"client_payload\":{\"albums_sha256\":\"$WANT\"}}"

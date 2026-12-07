@@ -8,6 +8,7 @@ import {
   nextPhotoNumber,
   orderBySections,
   photoCountWarnings,
+  SLUG,
 } from '../scripts/photo-rules.mjs';
 import { ALBUM_TYPES } from '../src/utils/album-types';
 
@@ -74,6 +75,30 @@ describe('photo rules', () => {
     );
     expect(ordered).toEqual([{ file: 'c.webp', section: 'Finale' }, { file: 'a.webp' }, { file: 'b.webp' }]);
     expect(errors).toHaveLength(2);
+  });
+
+  it('rejects sections that are not a list of titled photo lists', () => {
+    const ok = [{ title: 'Finale', photos: ['a.webp'] }];
+    expect(albumErrors({ ...valid, sections: ok }, 'a.json', ALBUM_TYPES, cities)).toEqual([]);
+    for (const sections of [
+      {},
+      'x',
+      [null],
+      [{ title: 'Finale' }],
+      [{ title: '', photos: [] }],
+      [{ title: 'F', photos: 'a.webp' }],
+    ])
+      expect(albumErrors({ ...valid, sections }, 'a.json', ALBUM_TYPES, cities)).toHaveLength(1);
+    // Malformed sections leave the order alone instead of throwing.
+    const photos = [{ file: 'a.webp' }];
+    expect(orderBySections(photos, {}, 'a.json')).toEqual({ photos, errors: [] });
+    expect(orderBySections(photos, [{ title: 'F', photos: 'a.webp' }], 'a.json').errors).toEqual([]);
+  });
+
+  it('accepts only lowercase hyphenated album slugs', () => {
+    expect(SLUG.test('gp-2026')).toBe(true);
+    for (const slug of ['_covers', 'GP-2026', 'gp 2026', 'gp&co', 'gp--2026', '-gp'])
+      expect(SLUG.test(slug)).toBe(false);
   });
 
   it('checks format, size and metadata of an image', () => {

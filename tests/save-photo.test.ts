@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -46,5 +46,21 @@ describe('savePhoto', () => {
     const out = join(dir, 'c.webp');
     expect(await savePhoto(src, out, 200, 100)).toBeNull();
     expect(existsSync(out)).toBe(false);
+  });
+
+  it('leaves a file already at the destination as it was when the new one never fits', async () => {
+    const out = join(dir, 'cover.webp');
+    writeFileSync(out, 'old cover');
+    expect(await savePhoto(src, out, 200, 100)).toBeNull();
+    expect(readFileSync(out, 'utf8')).toBe('old cover');
+    expect(readdirSync(dir).sort()).toEqual(['cover.webp', 'src.png']);
+  });
+
+  it('replaces the destination once the new one fits', async () => {
+    const out = join(dir, 'cover.webp');
+    writeFileSync(out, 'old cover');
+    expect(await savePhoto(src, out, 200, 10_000_000)).not.toBeNull();
+    expect((await sharp(out).metadata()).format).toBe('webp');
+    expect(readdirSync(dir).sort()).toEqual(['cover.webp', 'src.png']);
   });
 });

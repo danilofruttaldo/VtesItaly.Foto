@@ -44,6 +44,7 @@ import {
   orderBySections,
   PHOTO_EXT,
   photoCountWarnings,
+  SLUG,
   THUMB_SIZE,
   THUMB_SMALL,
 } from './photo-rules.mjs';
@@ -135,6 +136,10 @@ export async function buildPhotos(root = '.') {
   for (const slug of existsSync(ROOT) ? readdirSync(ROOT).sort() : []) {
     const dir = join(ROOT, slug);
     if (IGNORED(slug) || !statSync(dir).isDirectory()) continue;
+    if (!SLUG.test(slug)) {
+      errors.push(`${dir}: nome di cartella non valido, usa minuscole, cifre e trattini (es. torneo-bologna-2026)`);
+      continue;
+    }
     const metaFile = join(dir, 'album.json');
     if (!existsSync(metaFile)) {
       errors.push(`${dir}: manca album.json`);
