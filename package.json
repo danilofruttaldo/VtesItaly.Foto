@@ -30,26 +30,26 @@
     "ci:verify": "npm audit --audit-level=high && npm run lint && npm run format:check && npm run check && npm test && npm run build"
   },
   "dependencies": {
-    "astro": "^7.3.8",
-    "sharp": "^0.35.4"
+    "astro": "^7.4.14",
+    "sharp": "^0.35.6"
   },
   "//overrides": "esbuild: aliased to esbuild-wasm (same API, no native binary) because Smart App Control on the dev machine blocks the unsigned esbuild.exe; build-time only.",
   "overrides": {
     "esbuild": "$esbuild"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.9",
+    "@astrojs/check": "^0.9.12",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^24.19.2",
-    "@typescript-eslint/eslint-plugin": "^8.71.2",
-    "@typescript-eslint/parser": "^8.57.1",
+    "@types/node": "^24.19.4",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "astro-eslint-parser": "^3.2.0",
     "esbuild": "npm:esbuild-wasm@0.28.2",
-    "eslint": "^10.12.0",
-    "eslint-plugin-astro": "^3.2.1",
-    "prettier": "^3.9.10",
-    "prettier-plugin-astro": "^1.1.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "prettier": "^3.10.2",
+    "prettier-plugin-astro": "^1.1.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.1"
+    "vitest": "^5.1.2"
   }
 }
