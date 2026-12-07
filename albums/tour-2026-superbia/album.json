@@ -1,0 +1,46 @@
+{
+  "title": "IT26 - SUPERBIA",
+  "date": "2026-12-05",
+  "city": "firenze",
+  "type": "tour",
+  "event": "https://vtesitaly.com/tour/tour-2026/",
+  "sections": [
+    {
+      "title": "Turni di gioco",
+      "photos": [
+        "tour-2026-superbia-torneo-01.webp",
+        "tour-2026-superbia-torneo-02.webp",
+        "tour-2026-superbia-torneo-03.webp",
+        "tour-2026-superbia-torneo-04.webp",
+        "tour-2026-superbia-torneo-05.webp",
+        "tour-2026-superbia-torneo-06.webp",
+        "tour-2026-superbia-torneo-07.webp",
+        "tour-2026-superbia-torneo-08.webp",
+        "tour-2026-superbia-torneo-09.webp"
+      ]
+    },
+    {
+      "title": "Intorno al torneo",
+      "photos": ["tour-2026-superbia-intorno-01.webp", "tour-2026-superbia-intorno-02.webp"]
+    },
+    {
+      "title": "Firenze",
+      "photos": [
+        "tour-2026-superbia-firenze-01.webp",
+        "tour-2026-superbia-firenze-02.webp",
+        "tour-2026-superbia-firenze-03.webp",
+        "tour-2026-superbia-firenze-04.webp",
+        "tour-2026-superbia-firenze-05.webp",
+        "tour-2026-superbia-firenze-06.webp"
+      ]
+    },
+    {
+      "title": "Dopo il torneo",
+      "photos": [
+        "tour-2026-superbia-sera-01.webp",
+        "tour-2026-superbia-sera-02.webp",
+        "tour-2026-superbia-sera-03.webp"
+      ]
+    }
+  ]
+}
