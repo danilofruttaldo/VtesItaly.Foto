@@ -33,9 +33,11 @@
     "astro": "^7.4.14",
     "sharp": "^0.35.6"
   },
-  "//overrides": "esbuild: aliased to esbuild-wasm (same API, no native binary) because Smart App Control on the dev machine blocks the unsigned esbuild.exe; build-time only.",
+  "//overrides": "esbuild: aliased to esbuild-wasm (same API, no native binary) because Smart App Control on the dev machine blocks the unsigned esbuild.exe; build-time only. css-select ^7 and css-what ^8.1: svgo 4.1 (via astro) still pins css-what 7, vulnerable to GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff; drop once svgo moves to css-what 8.1+.",
   "overrides": {
-    "esbuild": "$esbuild"
+    "esbuild": "$esbuild",
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
