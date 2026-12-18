@@ -3,6 +3,23 @@
 Photo archive of the Italian VTES community, published at **https://foto.vtesitaly.com** (GitHub Pages).
 vtesitaly.com reads `/albums.json` at build time to show each event's gallery.
 
+## Local development
+
+No Node to install on Windows. `prepara-strumenti.ps1` downloads the Node of `.nvmrc` (only the major is written there) into `C:\src\.strumenti\node-<major>`, the folder shared by all projects in `C:\src`: no admin rights, SHA-256 checked, native ARM64 on the Surface. Deleting `.strumenti` removes everything.
+
+```powershell
+.\prepara-strumenti.ps1          # once, and after a .nvmrc bump (-Aggiorna also fetches newer patches)
+. .\prepara-strumenti.ps1        # same, and puts that Node first in PATH of the current shell
+npm ci
+npm run dev                      # http://localhost:4323
+```
+
+`-NodeArch x64` installs an x64 Node in `node-<major>-x64`, only for a native module that has no ARM64 build.
+
+In VS Code (`.vscode/`) the integrated terminal, the dev launch configuration and the tasks (`strumenti: prepara`, `test`, ...) already use `../.strumenti/node-<major>`.
+
+The Node version lives only in `.nvmrc`: CI reads it with `setup-node` (`node-version-file`), and the copies that have to repeat it (`engines` in `package.json`, the paths in `.vscode/`, the workflows) are checked by `tests/versions.test.ts`, so a bump forgotten halfway fails the tests.
+
 ## Adding an album
 
 ```bash
