@@ -1,7 +1,10 @@
 node_modules/
 dist/
 .astro/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
 *.log
 .DS_Store
 Thumbs.db

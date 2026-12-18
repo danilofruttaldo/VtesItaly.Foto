@@ -36,6 +36,15 @@ describe('versions: Node from .nvmrc', () => {
     }
   });
 
+  it.each(['.vscode/settings.json', '.vscode/launch.json', '.vscode/tasks.json'])(
+    '%s uses the Node of .nvmrc from ../.strumenti',
+    (file) => {
+      const found = [...read(file).matchAll(/\.strumenti\/node-(\d+)/g)].map((m) => m[1]);
+      expect(found.length).toBeGreaterThan(0);
+      expect(new Set(found)).toEqual(new Set([node]));
+    },
+  );
+
   it('no Dockerfile pins another Node', () => {
     if (!existsSync(join(root, 'Dockerfile'))) return;
     for (const m of read('Dockerfile').matchAll(/FROM node:(\d+)/g)) expect(m[1]).toBe(node);
