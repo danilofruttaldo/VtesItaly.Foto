@@ -45,6 +45,14 @@ describe('versions: Node from .nvmrc', () => {
     },
   );
 
+  it('the shared vtesItaly.code-workspace, if present, uses the same Node', () => {
+    // Outside the repository (C:\src): checked on the dev machine, skipped in CI.
+    const workspace = join(root, '..', 'vtesItaly.code-workspace');
+    if (!existsSync(workspace)) return;
+    const found = [...readFileSync(workspace, 'utf8').matchAll(/\.strumenti\/node-(\d+)/g)].map((m) => m[1]);
+    expect(new Set(found)).toEqual(new Set([node]));
+  });
+
   it('no Dockerfile pins another Node', () => {
     if (!existsSync(join(root, 'Dockerfile'))) return;
     for (const m of read('Dockerfile').matchAll(/FROM node:(\d+)/g)) expect(m[1]).toBe(node);
